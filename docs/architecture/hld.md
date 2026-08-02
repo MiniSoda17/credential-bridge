@@ -46,35 +46,9 @@ Indonesia's domestic diploma digitization ("Ijazah Digital Nasional," operated b
 
 ### 2.1 High-level architecture diagram
 
-```
-Indonesian university (registrar / SIS)
-        |
-        v
-Data ingestion layer  [BUILD]
-        |
-   -----+------------------------
-   |            |               |
-   v            v               v
-NIK/KYC     PSrE e-signature  PDDikti check
-check       (e.g. Peruri)     (national registry)
-[BUILD]     [LEVERAGE]        [LEVERAGE, stretch]
-   |            |               |
-   -----+------------------------
-        |
-        v
-Verified credential record (system of record)  [BUILD]
-        |
-   -----+-----
-   |         |
-   v         v
-Student    Verification
-portal     portal
-[BUILD]    [BUILD]
-   |         |
-   v         v
-Student   Receiving institution
-(graduate) (Australian university / IDP)
-```
+![High-level architecture diagram](high-level-architecture.svg)
+
+The SVG above is the canonical version of the high-level architecture for this document.
 
 ### 2.2 Technology stack choices and rationale
 
