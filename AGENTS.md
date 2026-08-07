@@ -1,9 +1,16 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# credential-bridge monorepo
 
-# This is NOT the Next.js you know
+This repo has two subprojects. `cd` into the relevant one before running its
+tools (Next.js/Jest/ESLint resolve from `frontend/`; Maven resolves from
+`backend/`) — commands run from the repo root will not work correctly.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+- `frontend/` — Next.js + TypeScript + React app. See `frontend/AGENTS.md`
+  for Next.js-specific agent rules (that file is auto-maintained by
+  `next dev`; don't hand-edit the generated block).
+- `backend/` — Java + Spring Boot + Spring Security + Spring Data JPA +
+  PostgreSQL API. See `backend/AGENTS.md` for backend-specific conventions.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+## Local development
 
-<!-- END:nextjs-agent-rules -->
+See the root `README.md` for how to run the full stack (Postgres, backend,
+frontend) together via Docker Compose.

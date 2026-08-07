@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# dependencies
-/node_modules
+# frontend dependencies
+frontend/node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -14,15 +14,26 @@
 /coverage
 
 # next.js
-/.next/
-/out/
+frontend/.next/
+frontend/out/
+frontend/.swc/
 
 # production
 /build
 
+# backend (Maven)
+backend/target/
+!backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+
 # misc
 .DS_Store
 *.pem
+
+# IDE
+.idea/
+*.iml
+.vscode/
 
 # debug
 npm-debug.log*
