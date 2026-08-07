@@ -16,5 +16,21 @@ services:
       timeout: 5s
       retries: 10
 
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/credential_bridge
+      SPRING_DATASOURCE_USERNAME: credential_bridge
+      SPRING_DATASOURCE_PASSWORD: credential_bridge
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:3000
+      # Override for anything beyond local development.
+      APP_JWT_SECRET: dev-only-secret-change-me-dev-only-secret-change-me
+    ports:
+      - "8080:8080"
+
 volumes:
   postgres-data:
