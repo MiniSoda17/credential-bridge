@@ -1,12 +1,13 @@
+import { getToken } from "@/lib/auth/token";
+import { getApiBaseUrl } from "./base-url";
 import type { Credential } from "./types";
 
-/**
- * Fetches the current user's credentials. Backed by an in-app mock route
- * handler for now (see app/api/credentials/route.ts); swapping this to call
- * a real backend later should only require changing the URL here.
- */
+/** Fetches the signed-in user's credentials from the Spring Boot backend. */
 export async function getCredentials(): Promise<Credential[]> {
-  const response = await fetch("/api/credentials");
+  const token = getToken();
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
+  const response = await fetch(`${getApiBaseUrl()}/api/credentials`, { headers });
 
   if (!response.ok) {
     throw new Error(`Failed to fetch credentials: ${response.status}`);

@@ -1,16 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import Home from "./page";
 
-jest.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({
-    auth: {
-      getUser: jest.fn().mockResolvedValue({ data: { user: null } }),
-      signOut: jest.fn(),
-      onAuthStateChange: jest.fn().mockReturnValue({
-        data: { subscription: { unsubscribe: jest.fn() } },
-      }),
-    },
-  }),
+jest.mock("@/lib/api/auth", () => ({
+  getCurrentUser: jest.fn().mockResolvedValue(null),
+  login: jest.fn(),
+  register: jest.fn(),
+  signOut: jest.fn(),
 }));
 
 describe("Home", () => {
@@ -30,8 +25,8 @@ describe("Home", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the Supabase auth status", async () => {
+  it("renders the auth status", async () => {
     render(<Home />);
-    expect(await screen.findByText(/not signed in/i)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /sign in/i })).toBeInTheDocument();
   });
 });
