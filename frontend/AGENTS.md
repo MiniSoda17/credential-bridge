@@ -58,12 +58,21 @@ distinct from the code-level architecture decisions below:
 
 - **Tone: institutional & trustworthy.** This is a credential verification
   platform used by institutions, students, and employers — the UI should
-  read as official and credible (closer to a university/government portal
-  than a consumer startup), not flashy or playful.
+  read as official and credible, not flashy or playful.
+- **Inspiration: My eQuals + top Southeast Asian SaaS apps.** For structure
+  and trust cues, look to [My eQuals](https://myequals.org) — the ANZ
+  tertiary credentials platform this product mirrors in purpose (issuer /
+  learner / verifier portals, tamper-evident verification UX). For visual
+  polish, look to leading Southeast Asian consumer SaaS products (e.g.
+  Grab, Shopee) — confident, well-considered color use and a modern,
+  friendly UI, rather than a dated/dull government-portal look.
 - **Accent color: TBD — placeholder, fill in once decided.** The UI is
-  currently pure zinc grayscale with no accent color. Once one is chosen,
-  apply it sparingly (primary actions, links, focus states, "verified"
-  status) and keep zinc as the base palette otherwise.
+  currently pure zinc grayscale with no accent color. Take a cue from the
+  Grab/Shopee-style SEA SaaS references above: pick a bold, confident
+  brand color and give it real presence (primary actions, active/focus
+  states, "verified" status) rather than a barely-there accent — while
+  keeping the base layout calm (zinc surfaces, generous whitespace) so it
+  still reads as trustworthy rather than gaudy.
 - **Typography: Geist Sans/Mono**, already wired up in
   `src/app/layout.tsx` — keep using it rather than introducing another
   typeface.
