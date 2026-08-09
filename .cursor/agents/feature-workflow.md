@@ -1,6 +1,6 @@
 ---
 name: feature-workflow
-model: claude-sonnet-5-thinking-high
+model: inherit
 description: End-to-end TDD feature delivery specialist. Use proactively when the user asks to add/build a new feature from scratch and wants the full workflow handled — branch creation, test-first development, incremental commits, and merging back. Triggers on phrases like "build me a feature that...", "add support for...", "implement <feature> end to end".
 ---
 
