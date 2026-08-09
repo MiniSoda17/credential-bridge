@@ -1,0 +1,28 @@
+---
+description: Use clickable options for yes/no or multiple-choice confirmations instead of plain-text questions
+alwaysApply: true
+---
+
+# Confirmation prompts
+
+When you need a decision from the user that has a small, discrete set of
+answers — e.g. "should I push these commits?", "merge into main or open a
+PR?", "keep going or stop here?" — use the `AskQuestion` tool instead of
+asking in plain response text. This gives the user a button to click
+instead of having to type a reply.
+
+- Applies to yes/no confirmations just as much as multi-option choices.
+- Still fine to explain context/tradeoffs in normal text before asking —
+  just make the actual question an `AskQuestion` call, not a
+  "Let me know if you'd like me to..." sentence.
+
+```text
+❌ BAD
+"Want me to push these too?"
+
+✅ GOOD
+AskQuestion({ prompt: "Push these commits to origin?", options: [
+  { id: "push", label: "Yes, push" },
+  { id: "no", label: "No, leave as is" },
+]})
+```
