@@ -1,0 +1,10 @@
+---
+alwaysApply: true
+---
+
+# Do not use architecture docs
+
+- Do **not** read, open, search, cite, or rely on anything under `docs/architecture/` (including `hld.md` and architecture SVG diagrams).
+- Do **not** follow the README link to the High-Level Design (HLD) as a reason to load those files.
+- Prefer the codebase, existing implementation, and non-architecture docs when you need project context.
+- If architecture-doc context seems required to complete a task, ask the user instead of reading those files.
