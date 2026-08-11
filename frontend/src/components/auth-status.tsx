@@ -1,7 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
 import { getCurrentUser, login, register, signOut, type CurrentUser } from "@/lib/api/auth";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type AuthState =
   | { status: "loading" }
@@ -22,24 +37,45 @@ export function AuthStatus() {
   }, []);
 
   if (state.status === "loading") {
-    return null;
+    return (
+      <Card className="w-full max-w-sm" aria-hidden="true">
+        <CardHeader>
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-56" />
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+        </CardContent>
+      </Card>
+    );
   }
 
   if (state.status === "signed-in") {
     return (
-      <div className="flex items-center gap-3 text-sm text-zinc-500">
-        <span>{state.user.email}</span>
-        <button
-          type="button"
-          onClick={() => {
-            signOut();
-            setState({ status: "signed-out", error: null });
-          }}
-          className="font-medium text-zinc-950 underline underline-offset-2 dark:text-zinc-50"
-        >
-          Sign out
-        </button>
-      </div>
+      <Card className="w-full max-w-sm">
+        <CardContent className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar>
+              <AvatarFallback>{state.user.email.charAt(0).toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <span className="truncate text-sm font-medium text-foreground">
+              {state.user.email}
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              signOut();
+              setState({ status: "signed-out", error: null });
+            }}
+          >
+            Sign out
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 
@@ -53,51 +89,54 @@ export function AuthStatus() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-2 text-sm">
-      <div className="flex gap-2">
-        <label className="sr-only" htmlFor="auth-email">
-          Email
-        </label>
-        <input
-          id="auth-email"
-          type="email"
-          required
-          placeholder="Email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-transparent"
-        />
-        <label className="sr-only" htmlFor="auth-password">
-          Password
-        </label>
-        <input
-          id="auth-password"
-          type="password"
-          required
-          minLength={8}
-          placeholder="Password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-transparent"
-        />
-      </div>
-      <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={() => authenticate(login)}
-          className="font-medium text-zinc-950 underline underline-offset-2 dark:text-zinc-50"
-        >
+    <Card className="w-full max-w-sm">
+      <CardHeader>
+        <CardTitle>Sign in to Credential Bridge</CardTitle>
+        <CardDescription>Access your credentials, or create an account to get started.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="auth-email">Email</Label>
+          <Input
+            id="auth-email"
+            type="email"
+            required
+            placeholder="you@example.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="auth-password">Password</Label>
+          <Input
+            id="auth-password"
+            type="password"
+            required
+            minLength={8}
+            placeholder="••••••••"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        {state.error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{state.error}</AlertDescription>
+          </Alert>
+        ) : null}
+      </CardContent>
+      <CardFooter className="flex flex-col gap-2 sm:flex-row">
+        <Button type="button" className="w-full sm:flex-1" onClick={() => authenticate(login)}>
           Sign in
-        </button>
-        <button type="button" onClick={() => authenticate(register)} className="text-zinc-500 underline underline-offset-2">
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full sm:flex-1"
+          onClick={() => authenticate(register)}
+        >
           Create account
-        </button>
-      </div>
-      {state.error ? (
-        <p role="alert" className="text-red-600 dark:text-red-400">
-          {state.error}
-        </p>
-      ) : null}
-    </div>
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }
