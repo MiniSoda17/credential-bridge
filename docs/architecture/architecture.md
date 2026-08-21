@@ -10,57 +10,6 @@ schema fields only. `architecture-diagram.svg` in this folder depicts the
 longer-term vision (NIK/KYC, PSrE e-signature, PDDikti, cross-border); treat
 it as a roadmap illustration, not the v1 target.
 
-## Decisions
-
-Resolved:
-
-1. **Monolith.** Single Spring Boot backend service — no microservices split.
-2. **Opaque documents.** A `CredentialRecord` is an uploaded file (PDF) plus
-   metadata, not structured course/grade line items. Faster to ship for v1;
-   revisit if future equivalency logic needs structured data.
-3. **Docker → Docker Compose → Kubernetes.** Package as Docker images from
-   day one; orchestrate the app containers with Docker Compose for local
-   development and the pilot deployment (Postgres runs as RDS rather than a
-   composed container once deployed — see Decisions #6/Tech stack); move to
-   Kubernetes (EKS) only if/when there's an actual need for multi-instance
-   scaling or multi-environment orchestration — not before.
-4. **No audit logging in v1.** Removed from the data model below.
-
-5. **Two containers, not one.** Frontend and backend are separate Docker
-   images/containers (still one backend *service* — "monolith" here means no
-   microservices split, not literally one container). The frontend container
-   (nginx serving the Vite build) also proxies `/api/*` to the backend
-   container, so the browser only ever talks to a single origin — this
-   avoids CORS and cross-site-cookie complications while still keeping the
-   two independently buildable/deployable. See Tech stack and Folder
-   structure below for how this is wired up.
-6. **Hosting: AWS.** See Tech stack below for the specific services proposed
-   (EC2 + Docker Compose for compute, RDS for Postgres, S3 for uploaded
-   documents) and the still-open region choice.
-7. **Student account creation: admin-created record, student self-claims
-   the login.** ADMIN creates the `Student` row (manual data entry, per
-   Decision on ingestion), but does **not** set a password on the student's
-   behalf. The student then self-registers by providing the `studentNumber`
-   and `dateOfBirth` ADMIN already entered, plus their own choice of email
-   and password — see API contract and Auth approach below for the exact
-   flow. This means ADMIN never handles or sees a student's real password,
-   at the cost of a fairly weak verification factor (date of birth isn't
-   truly secret) — proportionate given identity verification is explicitly
-   out of scope for v1, but worth being clear-eyed about with the pilot
-   institution.
-
-Still open — flagging rather than picking silently:
-
-- **AWS region.** AWS has an Asia Pacific (Jakarta) region
-  (`ap-southeast-3`), which supports everything this v1 needs — EC2, ECS,
-  RDS, S3, ECR, ALB, VPC. Hosting there means Indonesian academic/personal
-  data stays in-country, which reads better if this is ever pitched to a
-  government official, versus e.g. Singapore (`ap-southeast-1`) which has a
-  larger, more mature service catalog and lower latency to more of the
-  region but keeps data outside Indonesia. This doc assumes Jakarta given
-  the brief's audience, but worth confirming deliberately rather than
-  defaulting.
-
 ## Tech stack
 
 - **Frontend:** React + TypeScript, built with Vite. Built as its own Docker
@@ -78,26 +27,37 @@ Still open — flagging rather than picking silently:
   rather than a self-managed Postgres container — handles backups and
   durability for real student data without extra ops work, which matters
   given there's a single operator (see product brief).
-- **File storage:** Uploaded credential documents (the opaque `fileUrl` —
-  see Decisions) are stored in **Amazon S3**, not on the container's local
-  disk — container filesystems aren't durable across redeploys, and this is
-  the one place v1 holds actual student documents. The backend generates
-  presigned URLs (or streams through the API) rather than the frontend
-  talking to S3 directly, keeping the authorization check in one place.
+- **File storage:** Uploaded credential documents (the opaque `fileUrl`
+  field — see Data model) are stored in **Amazon S3**, not on the
+  container's local disk — container filesystems aren't durable across
+  redeploys, and this is the one place v1 holds actual student documents.
+  The backend generates presigned URLs (or streams through the API) rather
+  than the frontend talking to S3 directly, keeping the authorization
+  check in one place.
 - **Hosting/deploy:** A single **EC2** instance running the frontend and
-  backend containers via Docker Compose — the most direct continuation of
-  the Docker Compose decision above, and appropriately simple for a
-  single-institution pilot with no availability requirements yet. RDS and
-  S3 are managed separately (not containers on the same instance). No load
-  balancer, auto-scaling, or multi-AZ setup in v1 — explicitly deferred
-  until there's a concrete reason to need it; ECS/EKS remain the natural
-  next step if that reason ever appears (see Decisions).
+  backend containers via Docker Compose, packaged as Docker images from
+  day one — appropriately simple for a single-institution pilot with no
+  availability requirements yet. RDS and S3 are managed separately (not
+  containers on the same instance). No load balancer, auto-scaling, or
+  multi-AZ setup in v1 — explicitly deferred until there's a concrete
+  reason to need it. Kubernetes (EKS) is the natural next step if
+  multi-instance scaling or multi-environment orchestration ever becomes
+  a real need — not before.
 - **Auth:** Spring Security, session-cookie based (`HttpSession`). Because
   the frontend's nginx proxies API calls rather than the browser calling the
   backend container directly, the browser still only sees one origin, so
   this stays as simple as same-origin cookies — no CORS configuration, no
   token management. No external identity provider — out of scope per the
   brief.
+
+**Open question — AWS region:** AWS has an Asia Pacific (Jakarta) region
+(`ap-southeast-3`), which has the services this v1 actually deploys — EC2,
+RDS, S3. Hosting there means Indonesian academic/personal data stays
+in-country, which reads better if this is ever pitched to a government
+official, versus e.g. Singapore (`ap-southeast-1`) which has a larger,
+more mature service catalog and lower latency to more of the region but
+keeps data outside Indonesia. This doc assumes Jakarta given the brief's
+audience, but worth confirming deliberately rather than defaulting.
 
 ## Data model
 
@@ -121,7 +81,7 @@ CredentialRecord
   id, studentId -> Student, institutionId -> Institution (issuer)
   recordType: TRANSCRIPT | DEGREE_CERTIFICATE | OTHER
   title, issueDate
-  fileUrl (S3 object key/URL for the stored document — opaque file, see Decisions)
+  fileUrl (S3 object key/URL for the stored document — opaque file)
   status: DRAFT | ISSUED
   integrityHash   (nullable, unused in v1 — placeholder for future
                     tamper-evidence check)
@@ -131,19 +91,27 @@ CredentialRecord
 
 Relationships: one `Institution` has many `Student`s and issues many
 `CredentialRecord`s; one `Student` has many `CredentialRecord`s; one `User`
-optionally maps to one `Student` (student-role accounts) or one
+maps to one `Student` (student-role accounts, created together) or one
 `Institution` (admissions/admin-role accounts).
 
-`User.studentId` has a **unique constraint**, not just a foreign key — this
-is what makes the self-claim flow (see Decisions, Auth approach) safe: it's
-what stops a second person from successfully claiming a `Student` row that's
-already been claimed, without needing a separate "claimed" flag. A `Student`
-with no `User` row pointing at it yet is simply unclaimed.
+`User.studentId` has a **unique constraint**, not just a foreign key — one
+login per student. ADMIN creates the `Student` and its `User` in the same
+call (see Auth approach); there is no unclaimed/`register-student` flow.
 
 `integrityHash` and `signedAt` exist as columns now so the schema doesn't
 need a breaking migration when verification/signing become real — but
 nothing in v1 writes or checks them, and the UI should not imply they mean
 anything yet.
+
+`fileUrl` is deliberately opaque — an uploaded file (PDF) plus metadata,
+not structured course/grade line items. This is faster to ship for v1;
+revisit if "verification" ever needs to mean academic equivalency rather
+than authenticity, since that would require structured data this schema
+doesn't have.
+
+No audit log table exists in v1 — considered and deliberately left out
+rather than overlooked, to keep the schema minimal for a single-institution
+pilot.
 
 ## API contract
 
@@ -153,15 +121,21 @@ Spring Boot REST controllers under `/api`:
 |---|---|---|---|
 | POST | `/api/auth/login` | anyone | Authenticate, establish session |
 | POST | `/api/auth/logout` | authenticated | Clear session |
-| POST | `/api/auth/register-student` | anyone | Claim an admin-created `Student` row (via `studentNumber` + `dateOfBirth`) and set up an email/password login for it |
+| POST | `/api/me/password` | authenticated | Change own password (current + new) |
 | GET | `/api/me` | authenticated | Current user + role |
 | GET | `/api/students/{id}` | self (STUDENT) or same-institution (ADMISSIONS/ADMIN) | Student profile |
-| GET | `/api/students/{id}/records` | self or ADMISSIONS/ADMIN | List a student's credential records |
-| GET | `/api/records/{id}` | self (via student ownership) or ADMISSIONS/ADMIN | Record detail |
+| GET | `/api/students/{id}/records` | self or ADMISSIONS/ADMIN | List a student's credential records (`ISSUED` only for STUDENT/ADMISSIONS; ADMIN also sees `DRAFT`) |
+| GET | `/api/records/{id}` | self (via student ownership) or ADMISSIONS/ADMIN | Record detail (`ISSUED` only for STUDENT/ADMISSIONS; ADMIN also sees `DRAFT`) |
 | GET | `/api/records/{id}/file` | self or ADMISSIONS/ADMIN | Download underlying document |
 | GET | `/api/admissions/search?q=` | ADMISSIONS/ADMIN | Look up a student by name/student number |
-| POST | `/api/admin/students` | ADMIN | Manually create a student (data entry, no ingestion pipeline) |
-| POST | `/api/admin/students/{id}/records` | ADMIN | Attach a credential record to a student |
+| POST | `/api/admin/staff` | ADMIN | Create an `ADMISSIONS` or `ADMIN` account, with ADMIN setting the initial password |
+| POST | `/api/admin/students` | ADMIN | Create a student and their login (email + initial password) |
+| POST | `/api/admin/users/{id}/password` | ADMIN | Set a new password on any account (forgotten-password recovery) |
+| DELETE | `/api/admin/students/{id}` | ADMIN | Delete a student and its linked `User`; `409` if the student still has records |
+| POST | `/api/admin/students/{id}/records` | ADMIN | Attach a credential record to a student (`multipart/form-data` — backend uploads to S3) |
+| DELETE | `/api/admin/records/{id}` | ADMIN | Delete a credential record |
+| POST | `/api/admin/records/{id}/issue` | ADMIN | Transition a record from `DRAFT` to `ISSUED` (one-directional) |
+| GET | `/actuator/health` | infra only | Spring Boot Actuator health check, for the EC2/AWS deployment to poll |
 
 Error shape: `{ "error": { "code": string, "message": string } }` with
 standard HTTP status codes, returned via a `@ControllerAdvice` exception
@@ -169,20 +143,42 @@ handler. Requests for a record the caller isn't authorized to see should
 return `404`, not `403` — returning `403` confirms a given ID exists, which
 leaks information about other students' records.
 
-`register-student` should return the same generic error (e.g. "invalid
-student number or date of birth") whether the `studentNumber` doesn't exist,
-the `dateOfBirth` doesn't match, or the `Student` row is already claimed —
-distinguishing between those cases in the response would let someone probe
-for valid student numbers.
+No `PATCH`/`PUT` on students or records — data-entry mistakes are
+delete-and-recreate. No bulk import and no pagination on
+`admissions/search`; both are fine at pilot scale.
 
 ## Folder structure
 
 ```
 /frontend                       React + TS source (Vite project)
   /src
-    /portal/student/            student-facing pages
-    /portal/admissions/         admissions-facing pages
-    /admin/                     manual data-entry UI
+    /portal/student/
+      pages/                    route-level components (Dashboard, RecordDetail, ...)
+      components/               UI pieces specific to the student portal
+      hooks/                    data-fetching/state logic specific to this portal
+    /portal/admissions/
+      pages/
+      components/
+      hooks/
+    /admin/                     kept outside /portal — this is an internal tool
+                                 for the operator (ADMIN), not one of the two
+                                 "portals" the product brief describes for
+                                 students/admissions; see API contract for
+                                 how much further ADMIN's responsibilities go
+                                 (staff accounts, student/record lifecycle)
+      pages/
+      components/
+    /shared/                    code with no single "owning" portal
+      components/               e.g. a record-detail view, if it renders the
+                                 same way for a student viewing their own
+                                 record and admissions viewing someone else's
+      api/                      typed fetch wrapper for the endpoints in the
+                                 API contract table
+      auth/                     "who's logged in, what's their role" context,
+                                 built on GET /api/me
+      types/                    shared TS types mirroring backend DTOs (see
+                                 how those are organized in the backend
+                                 section below)
   vite.config.ts                dev server proxies /api to the backend
   nginx.conf                    serves the built static assets; proxies
                                  /api/* to the backend container
@@ -191,12 +187,25 @@ for valid student numbers.
 
 /backend
   /src/main/java/com/credentialbridge/backend
-    /auth/                      Spring Security config, login/session endpoints
-    /institution/                Institution, Student entities + repositories
-    /credential/                 CredentialRecord entity, repository, service
-    /student/                   student-portal controllers
-    /admissions/                admissions-portal controllers
-    /admin/                     manual data-entry controllers
+    /auth/                      Spring Security config, login/session/
+                                 change-password, and the `User` entity +
+                                 repository (`User` lives here, not in
+                                 `institution/` — it's login identity, not
+                                 an academic record)
+    /institution/               Institution entity + repository only
+    /student/                   Student entity, repository, and the
+                                 controllers + DTOs that expose it
+                                 (`GET /api/students/{id}`, records list,
+                                 `GET /api/admissions/search`)
+    /credential/                CredentialRecord entity, repository,
+                                 service, and the controllers + DTOs that
+                                 expose it (`GET /api/records/{id}`, file)
+    /admin/                     data-entry controllers + DTOs (staff,
+                                 students, records, password reset). Do not
+                                 pre-split into `admin/staff/` etc. — split
+                                 a package when a file hurts, not before
+    /config/                    cross-cutting beans that don't belong to
+                                 one resource — S3 client, `PasswordEncoder`
   /src/main/resources
     /db/migration/               Flyway migrations (V<n>__description.sql)
   /src/test/java/...
@@ -219,6 +228,12 @@ string in an environment variable either way, so pointing it at a local
 Docker Postgres for dev versus RDS in deployment is a config change, not a
 code change.
 
+DTOs live alongside the controllers that use them (in `student/`,
+`credential/`, `admin/`) rather than in one shared top-level `dto/`
+package. That keeps a resource's request/response surface next to the
+entity, and stops a controller from returning a `User` entity directly and
+accidentally serializing `passwordHash` into a JSON response.
+
 ## Auth approach
 
 - Spring Security, session-based (`HttpSession` + cookie), configured via the
@@ -227,17 +242,17 @@ code change.
   route access via `requestMatchers(...).hasRole(...)`. No fine-grained
   permissions system in v1 — three roles is enough for one pilot institution.
 - `ADMIN` (you, as operator) is the only role that can create `Student`
-  rows and `CredentialRecord`s, matching the brief's "manual/ad-hoc
-  ingestion" decision — there's no self-serve institution onboarding flow.
-- Student **login accounts** are the one exception to "ADMIN creates
-  everything": ADMIN creates the `Student` record with no password attached,
-  and the student later calls `register-student` themselves, providing the
-  `studentNumber` + `dateOfBirth` ADMIN already entered as proof of who they
-  are, plus their own chosen email/password. This creates the `User` row and
-  links it via `studentId`. ADMIN never sets or sees a student's password.
+  rows, student/staff logins, and `CredentialRecord`s, matching the brief's
+  "manual/ad-hoc ingestion" decision — there's no self-serve institution
+  onboarding flow and no self-serve student registration.
+- Student **login accounts** are created with the `Student` row: ADMIN
+  supplies email + an initial password (same pattern as staff). The student
+  logs in and changes that password via `POST /api/me/password`. Forgotten
+  passwords are recovered by ADMIN setting a new one, not by `dateOfBirth`
+  or any other profile field doubling as a credential.
 - No external identity provider or government ID integration — out of scope
-  per the brief. (This claim flow is a lightweight stand-in, not a
-  substitute for real identity verification if that's ever added.)
+  per the brief. Admin-provisioned passwords are a closed-cohort convenience,
+  not identity verification.
 
 ## Non-functional requirements
 
@@ -252,7 +267,7 @@ code change.
   `@ControllerAdvice`; don't leak existence of records/students the caller
   isn't authorized to see (404 over 403, as above).
 - **Logging:** basic structured request logging only — no audit trail table
-  in v1 (see Decisions).
+  in v1 (see Data model).
 - **Performance targets:** none — v1 has one institution and a small
   dataset. No caching, background jobs, or scaling work; explicitly
   deferred until there's a reason to need it.
