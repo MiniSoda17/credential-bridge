@@ -37,6 +37,17 @@ Resolved:
 6. **Hosting: AWS.** See Tech stack below for the specific services proposed
    (EC2 + Docker Compose for compute, RDS for Postgres, S3 for uploaded
    documents) and the still-open region choice.
+7. **Student account creation: admin-created record, student self-claims
+   the login.** ADMIN creates the `Student` row (manual data entry, per
+   Decision on ingestion), but does **not** set a password on the student's
+   behalf. The student then self-registers by providing the `studentNumber`
+   and `dateOfBirth` ADMIN already entered, plus their own choice of email
+   and password — see API contract and Auth approach below for the exact
+   flow. This means ADMIN never handles or sees a student's real password,
+   at the cost of a fairly weak verification factor (date of birth isn't
+   truly secret) — proportionate given identity verification is explicitly
+   out of scope for v1, but worth being clear-eyed about with the pilot
+   institution.
 
 Still open — flagging rather than picking silently:
 
@@ -123,6 +134,12 @@ Relationships: one `Institution` has many `Student`s and issues many
 optionally maps to one `Student` (student-role accounts) or one
 `Institution` (admissions/admin-role accounts).
 
+`User.studentId` has a **unique constraint**, not just a foreign key — this
+is what makes the self-claim flow (see Decisions, Auth approach) safe: it's
+what stops a second person from successfully claiming a `Student` row that's
+already been claimed, without needing a separate "claimed" flag. A `Student`
+with no `User` row pointing at it yet is simply unclaimed.
+
 `integrityHash` and `signedAt` exist as columns now so the schema doesn't
 need a breaking migration when verification/signing become real — but
 nothing in v1 writes or checks them, and the UI should not imply they mean
@@ -136,6 +153,7 @@ Spring Boot REST controllers under `/api`:
 |---|---|---|---|
 | POST | `/api/auth/login` | anyone | Authenticate, establish session |
 | POST | `/api/auth/logout` | authenticated | Clear session |
+| POST | `/api/auth/register-student` | anyone | Claim an admin-created `Student` row (via `studentNumber` + `dateOfBirth`) and set up an email/password login for it |
 | GET | `/api/me` | authenticated | Current user + role |
 | GET | `/api/students/{id}` | self (STUDENT) or same-institution (ADMISSIONS/ADMIN) | Student profile |
 | GET | `/api/students/{id}/records` | self or ADMISSIONS/ADMIN | List a student's credential records |
@@ -150,6 +168,12 @@ standard HTTP status codes, returned via a `@ControllerAdvice` exception
 handler. Requests for a record the caller isn't authorized to see should
 return `404`, not `403` — returning `403` confirms a given ID exists, which
 leaks information about other students' records.
+
+`register-student` should return the same generic error (e.g. "invalid
+student number or date of birth") whether the `studentNumber` doesn't exist,
+the `dateOfBirth` doesn't match, or the `Student` row is already claimed —
+distinguishing between those cases in the response would let someone probe
+for valid student numbers.
 
 ## Folder structure
 
@@ -202,11 +226,18 @@ code change.
 - Single `role` field per user (`STUDENT`, `ADMISSIONS`, `ADMIN`) drives
   route access via `requestMatchers(...).hasRole(...)`. No fine-grained
   permissions system in v1 — three roles is enough for one pilot institution.
-- `ADMIN` (you, as operator) is the only role that can create students/
-  records, matching the brief's "manual/ad-hoc ingestion" decision — there's
-  no self-serve institution onboarding flow.
+- `ADMIN` (you, as operator) is the only role that can create `Student`
+  rows and `CredentialRecord`s, matching the brief's "manual/ad-hoc
+  ingestion" decision — there's no self-serve institution onboarding flow.
+- Student **login accounts** are the one exception to "ADMIN creates
+  everything": ADMIN creates the `Student` record with no password attached,
+  and the student later calls `register-student` themselves, providing the
+  `studentNumber` + `dateOfBirth` ADMIN already entered as proof of who they
+  are, plus their own chosen email/password. This creates the `User` row and
+  links it via `studentId`. ADMIN never sets or sees a student's password.
 - No external identity provider or government ID integration — out of scope
-  per the brief.
+  per the brief. (This claim flow is a lightweight stand-in, not a
+  substitute for real identity verification if that's ever added.)
 
 ## Non-functional requirements
 
